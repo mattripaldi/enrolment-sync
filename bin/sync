@@ -1,0 +1,19 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/src/db.php';
+
+if (($argv[1] ?? '') !== 'create-schema' || $argc !== 2) {
+    fwrite(STDERR, "Usage: php bin/sync create-schema\n");
+    exit(1);
+}
+
+try {
+    createSchema(connect());
+    fwrite(STDOUT, "Schema ready\n");
+} catch (Throwable $e) {
+    fwrite(STDERR, 'Database error: ' . $e->getMessage() . "\n");
+    exit(1);
+}
