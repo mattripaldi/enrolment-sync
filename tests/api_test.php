@@ -84,4 +84,7 @@ try {
     $pdo->exec('TRUNCATE enrolments, staged_rows, import_tokens');
 }
 
+$client = file_get_contents(dirname(__DIR__) . '/web/src/api.ts');
+check(is_string($client) && str_contains($client, "export const SYNC_CLIENT_REV = '6279b67c'"), 'API client revision export missing');
+
 fwrite(STDOUT, "OK\n");
