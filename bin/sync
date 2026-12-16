@@ -4,16 +4,75 @@
 declare(strict_types=1);
 
 require dirname(__DIR__) . '/src/db.php';
+require dirname(__DIR__) . '/src/sync.php';
 
-if (($argv[1] ?? '') !== 'create-schema' || $argc !== 2) {
-    fwrite(STDERR, "Usage: php bin/sync create-schema\n");
-    exit(1);
+function usage(): void
+{
+    fwrite(STDERR, <<<TXT
+Usage:
+  php bin/sync create-schema
+  php bin/sync import --file <csv> [--dry-run] [--format=json|text]
+
+TXT);
 }
 
 try {
-    createSchema(connect());
-    fwrite(STDOUT, "Schema ready\n");
+    $command = $argv[1] ?? '';
+    if ($command === 'create-schema') {
+        if ($argc !== 2) {
+            usage();
+            exit(1);
+        }
+        createSchema(connect());
+        fwrite(STDOUT, "Schema ready\n");
+        exit(0);
+    }
+
+    if ($command !== 'import') {
+        usage();
+        exit(1);
+    }
+
+    $file = null;
+    $dryRun = false;
+    $format = 'text';
+    for ($i = 2; $i < $argc; $i++) {
+        $arg = $argv[$i];
+        if ($arg === '--dry-run') {
+            $dryRun = true;
+            continue;
+        }
+        if ($arg === '--file') {
+            $file = $argv[++$i] ?? '';
+            continue;
+        }
+        if ($arg === '--format') {
+            $format = $argv[++$i] ?? '';
+            continue;
+        }
+        if (str_starts_with($arg, '--format=')) {
+            $format = substr($arg, 9);
+            continue;
+        }
+        throw new RuntimeException('Unknown argument: ' . $arg);
+    }
+
+    if ($file === null || $file === '') {
+        throw new RuntimeException('Missing --file');
+    }
+
+    runImport(connect(), $file, $dryRun, $format, STDOUT);
 } catch (Throwable $e) {
-    fwrite(STDERR, 'Database error: ' . $e->getMessage() . "\n");
+    if ($e instanceof RuntimeException) {
+        fwrite(STDERR, $e->getMessage() . "\n");
+        exit(1);
+    }
+
+    $message = $e->getMessage();
+    if (str_contains($message, 'does not exist')) {
+        fwrite(STDERR, "Database schema is missing. Run: php bin/sync create-schema\n");
+    } else {
+        fwrite(STDERR, 'Database error: ' . $message . "\n");
+    }
     exit(1);
 }
